@@ -148,39 +148,6 @@
               <span class="highlight">{{ user?.creator_wallet ?? 0 }}</span>
             </div>
           </div>
-          <el-divider>社区提示词库投稿</el-divider>
-          <el-form :model="promptForm" label-width="90px">
-            <el-form-item label="标题">
-              <el-input v-model="promptForm.title" placeholder="例如：电商主图生成提示词模板" />
-            </el-form-item>
-            <el-form-item label="分类">
-              <el-select v-model="promptForm.category" style="width: 220px">
-                <el-option v-for="c in APP_CATEGORIES" :key="c.key" :label="c.label" :value="c.key" />
-              </el-select>
-            </el-form-item>
-            <el-form-item label="提示词">
-              <el-input
-                v-model="promptForm.prompt_text"
-                type="textarea"
-                :rows="5"
-                placeholder="输入你要贡献到社区提示词库的内容"
-              />
-            </el-form-item>
-            <el-form-item label="封面图">
-              <el-upload :show-file-list="false" :http-request="uploadPromptCover" accept="image/*">
-                <el-button size="small">上传封面</el-button>
-              </el-upload>
-              <img
-                v-if="promptForm.cover_url"
-                :src="absUrl(promptForm.cover_url)"
-                alt=""
-                style="margin-left: 10px; width: 92px; height: 92px; object-fit: cover; border-radius: 8px"
-              />
-            </el-form-item>
-            <el-form-item>
-              <el-button type="primary" @click="submitPrompt">提交到社区提示词库</el-button>
-            </el-form-item>
-          </el-form>
         </div>
 
         <CreatorPlan v-if="panel === 'creator'" @refresh="onCreatorRefresh" />
@@ -240,12 +207,9 @@ import {
   apiUpdateProfile,
   apiGetSecurityQuestions,
   apiUpdateSecurityQuestions,
-  apiUploadAvatar,
-  apiCreateCommunityPrompt,
-  apiUploadCommunityCover
+  apiUploadAvatar
 } from "../api";
 import { ElMessage } from "element-plus";
-import { APP_CATEGORIES } from "../constants/appCategories";
 
 const router = useRouter();
 const panel = ref("info");
@@ -274,12 +238,6 @@ const profileForm = ref({
   security_answer_1: "",
   security_question_2: "",
   security_answer_2: ""
-});
-const promptForm = ref({
-  title: "",
-  prompt_text: "",
-  category: "prompt",
-  cover_url: ""
 });
 
 const uploadBase = import.meta.env.VITE_UPLOAD_BASE || "";
@@ -464,53 +422,6 @@ const uploadAvatarFile = async (options) => {
       avatarUploading.value = false;
       avatarUploadProgress.value = 0;
     }, 400);
-  }
-};
-
-const uploadPromptCover = async (options) => {
-  const file = options.file;
-  if (!file?.type?.startsWith("image/")) {
-    ElMessage.error("仅支持图片文件");
-    return;
-  }
-  if (file.size > 5 * 1024 * 1024) {
-    ElMessage.error("图片不能超过5MB");
-    return;
-  }
-  try {
-    const res = await apiUploadCommunityCover(file);
-    promptForm.value.cover_url = res.data.url;
-    ElMessage.success("封面上传成功");
-  } catch {
-    ElMessage.error("上传失败");
-  }
-};
-
-const submitPrompt = async () => {
-  if (!promptForm.value.title.trim()) {
-    ElMessage.error("标题不能为空");
-    return;
-  }
-  if (!promptForm.value.prompt_text.trim()) {
-    ElMessage.error("提示词不能为空");
-    return;
-  }
-  try {
-    await apiCreateCommunityPrompt({
-      title: promptForm.value.title,
-      prompt_text: promptForm.value.prompt_text,
-      category: promptForm.value.category,
-      cover_url: promptForm.value.cover_url
-    });
-    ElMessage.success("已提交到社区提示词库");
-    promptForm.value = {
-      title: "",
-      prompt_text: "",
-      category: "prompt",
-      cover_url: ""
-    };
-  } catch (e) {
-    ElMessage.error(e.response?.data?.message || "提交失败");
   }
 };
 

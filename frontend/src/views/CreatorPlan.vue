@@ -30,8 +30,29 @@
     </div>
 
     <div class="panel-card" style="margin-bottom: 16px">
-      <h3 style="margin-bottom: 12px; color: #e8edff">发布 AI 应用</h3>
-      <el-form :model="form" label-width="120px" @submit.prevent>
+      <div class="publish-head">
+        <h3 style="color: #e8edff">发布内容</h3>
+        <div class="publish-tabs">
+          <button
+            type="button"
+            class="publish-tab-btn"
+            :class="{ active: publishMode === 'app' }"
+            @click="publishMode = 'app'"
+          >
+            提交应用
+          </button>
+          <button
+            type="button"
+            class="publish-tab-btn"
+            :class="{ active: publishMode === 'prompt' }"
+            @click="publishMode = 'prompt'"
+          >
+            提交提示词
+          </button>
+        </div>
+      </div>
+
+      <el-form v-if="publishMode === 'app'" :model="form" label-width="120px" @submit.prevent>
         <el-form-item label="应用标题">
           <el-input v-model="form.title" placeholder="给你的应用起个名字" />
         </el-form-item>
@@ -72,6 +93,39 @@
         </el-form-item>
         <el-form-item>
           <el-button type="primary" :loading="saving" @click="createApp">发布应用</el-button>
+        </el-form-item>
+      </el-form>
+
+      <el-form v-else :model="promptForm" label-width="120px" @submit.prevent>
+        <el-form-item label="提示词标题">
+          <el-input v-model="promptForm.title" placeholder="例如：电商主图提示词模板" />
+        </el-form-item>
+        <el-form-item label="提示词分类">
+          <el-select v-model="promptForm.category" style="width: 220px">
+            <el-option v-for="c in APP_CATEGORIES" :key="c.key" :label="c.label" :value="c.key" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="提示词内容">
+          <el-input
+            v-model="promptForm.prompt_text"
+            type="textarea"
+            :rows="5"
+            placeholder="输入你要投稿到社区提示词库的内容"
+          />
+        </el-form-item>
+        <el-form-item label="封面图">
+          <el-upload :show-file-list="false" :http-request="uploadPromptCover" accept="image/*">
+            <el-button size="small">上传封面</el-button>
+          </el-upload>
+          <img
+            v-if="promptForm.cover_url"
+            :src="absUrl(promptForm.cover_url)"
+            alt=""
+            style="margin-top: 8px; width: 160px; height: 90px; object-fit: cover; border-radius: 8px"
+          />
+        </el-form-item>
+        <el-form-item>
+          <el-button type="primary" :loading="publishingPrompt" @click="submitPrompt">提交提示词</el-button>
         </el-form-item>
       </el-form>
     </div>
@@ -175,6 +229,7 @@ import { ElMessageBox } from "element-plus";
 import {
   apiGetMyCommunityApps,
   apiCreateCommunityApp,
+  apiCreateCommunityPrompt,
   apiUpdateCommunityApp,
   apiDeleteCommunityApp,
   apiGetCreatorEarnings,
@@ -194,6 +249,8 @@ const withdrawals = ref([]);
 const withdrawAmount = ref(1);
 const withdrawLoading = ref(false);
 const saving = ref(false);
+const publishingPrompt = ref(false);
+const publishMode = ref("app");
 const form = ref({
   title: "",
   description: "",
@@ -202,6 +259,12 @@ const form = ref({
   category: "copy",
   cover_url: "",
   is_vip: false
+});
+const promptForm = ref({
+  title: "",
+  prompt_text: "",
+  category: "prompt",
+  cover_url: ""
 });
 
 const absUrl = (url) => {
@@ -232,6 +295,19 @@ const uploadEditCover = async (options) => {
   try {
     const res = await apiUploadCommunityCover(file);
     if (editForm.value) editForm.value.cover_url = res.data.url;
+    ElMessage.success("封面上传成功");
+  } catch {
+    ElMessage.error("上传失败");
+  }
+};
+
+const uploadPromptCover = async (options) => {
+  const file = options.file;
+  if (!file.type.startsWith("image/")) return ElMessage.error("仅支持图片");
+  if (file.size > 5 * 1024 * 1024) return ElMessage.error("不超过 5MB");
+  try {
+    const res = await apiUploadCommunityCover(file);
+    promptForm.value.cover_url = res.data.url;
     ElMessage.success("封面上传成功");
   } catch {
     ElMessage.error("上传失败");
@@ -335,6 +411,37 @@ const createApp = async () => {
   }
 };
 
+const submitPrompt = async () => {
+  if (!promptForm.value.title?.trim()) {
+    ElMessage.error("请填写标题");
+    return;
+  }
+  if (!promptForm.value.prompt_text?.trim()) {
+    ElMessage.error("请填写提示词内容");
+    return;
+  }
+  publishingPrompt.value = true;
+  try {
+    await apiCreateCommunityPrompt({
+      title: promptForm.value.title.trim(),
+      prompt_text: promptForm.value.prompt_text.trim(),
+      category: promptForm.value.category,
+      cover_url: promptForm.value.cover_url || ""
+    });
+    ElMessage.success("投稿成功，已进入社区提示词库");
+    promptForm.value = {
+      title: "",
+      prompt_text: "",
+      category: "prompt",
+      cover_url: ""
+    };
+  } catch (e) {
+    ElMessage.error(e.response?.data?.message || "投稿失败");
+  } finally {
+    publishingPrompt.value = false;
+  }
+};
+
 const openEdit = (row) => {
   editForm.value = {
     id: row.id,
@@ -396,5 +503,48 @@ onMounted(loadAll);
 <style scoped>
 .creator-plan {
   width: 100%;
+}
+
+.publish-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.publish-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  border-radius: 999px;
+  background: rgba(17, 24, 39, 0.72);
+  border: 1px solid rgba(71, 85, 105, 0.55);
+}
+
+.publish-tab-btn {
+  border: 0;
+  min-width: 96px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: transparent;
+  color: #9fb0d6;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.publish-tab-btn:hover {
+  color: #e2e8f0;
+}
+
+.publish-tab-btn.active {
+  color: #fff;
+  background: linear-gradient(135deg, #ec4899, #8b5cf6);
+  box-shadow: 0 4px 14px rgba(168, 85, 247, 0.32);
 }
 </style>
