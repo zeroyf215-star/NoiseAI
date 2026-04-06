@@ -50,12 +50,9 @@
             <el-option label="链接" value="link" />
           </el-select>
         </el-form-item>
-        <el-form-item label="工作流分类">
+        <el-form-item label="应用分类">
           <el-select v-model="form.category" style="width: 220px">
-            <el-option label="视频类" value="video" />
-            <el-option label="行业" value="industry" />
-            <el-option label="自媒体" value="self_media" />
-            <el-option label="工具类" value="tool" />
+            <el-option v-for="c in APP_CATEGORIES" :key="c.key" :label="c.label" :value="c.key" />
           </el-select>
         </el-form-item>
         <el-form-item label="封面图">
@@ -133,7 +130,7 @@
         <el-form-item label="单次分贝">
           <el-input-number v-model="editForm.credits_per_use" :min="1" :max="10000" />
         </el-form-item>
-        <el-form-item label="类型">
+        <el-form-item label="生成类型">
           <el-select v-model="editForm.ai_type">
             <el-option label="文本" value="text" />
             <el-option label="图片" value="image" />
@@ -141,12 +138,9 @@
             <el-option label="链接" value="link" />
           </el-select>
         </el-form-item>
-        <el-form-item label="分类">
+        <el-form-item label="应用分类">
           <el-select v-model="editForm.category" style="width: 100%">
-            <el-option label="视频类" value="video" />
-            <el-option label="行业" value="industry" />
-            <el-option label="自媒体" value="self_media" />
-            <el-option label="工具类" value="tool" />
+            <el-option v-for="c in APP_CATEGORIES" :key="c.key" :label="c.label" :value="c.key" />
           </el-select>
         </el-form-item>
         <el-form-item label="封面">
@@ -189,6 +183,7 @@ import {
   apiUploadCommunityCover
 } from "../api";
 import { ElMessage } from "element-plus";
+import { APP_CATEGORIES, categoryLabel } from "../constants/appCategories";
 
 const emit = defineEmits(["refresh"]);
 
@@ -204,7 +199,7 @@ const form = ref({
   description: "",
   credits_per_use: 1,
   ai_type: "text",
-  category: "tool",
+  category: "copy",
   cover_url: "",
   is_vip: false
 });
@@ -215,15 +210,7 @@ const absUrl = (url) => {
   return `${import.meta.env.VITE_UPLOAD_BASE || ""}${url}`;
 };
 
-const catLabel = (c) => {
-  const m = {
-    video: "视频类",
-    industry: "行业",
-    self_media: "自媒体",
-    tool: "工具类"
-  };
-  return m[c] || c || "工具类";
-};
+const catLabel = (c) => categoryLabel(c);
 
 const uploadCover = async (options) => {
   const file = options.file;
@@ -335,7 +322,7 @@ const createApp = async () => {
       description: "",
       credits_per_use: 1,
       ai_type: "text",
-      category: "tool",
+      category: "copy",
       cover_url: "",
       is_vip: false
     };
@@ -355,7 +342,7 @@ const openEdit = (row) => {
     description: row.description || "",
     credits_per_use: row.credits_per_use,
     ai_type: row.ai_type || "text",
-    category: row.category || "tool",
+    category: row.category || "copy",
     cover_url: row.cover_url || "",
     is_vip: !!row.is_vip,
     is_active: !!row.is_active

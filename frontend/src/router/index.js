@@ -6,6 +6,7 @@ import ForgotPassword from "../views/ForgotPassword.vue";
 import AiApp from "../views/AiApp.vue";
 import Profile from "../views/Profile.vue";
 import Community from "../views/Community.vue";
+import PromptLibrary from "../views/PromptLibrary.vue";
 import AdminLogin from "../views/AdminLogin.vue";
 import AdminLayout from "../views/AdminLayout.vue";
 import AdminDashboard from "../views/AdminDashboard.vue";
@@ -15,7 +16,10 @@ import AdminSettings from "../views/AdminSettings.vue";
 import AdminWorkflows from "../views/AdminWorkflows.vue";
 import AdminWithdrawals from "../views/AdminWithdrawals.vue";
 import AdminAiCoze from "../views/AdminAiCoze.vue";
+import AdminAppCategories from "../views/AdminAppCategories.vue";
+import AdminCommunityPrompts from "../views/AdminCommunityPrompts.vue";
 import WechatCallback from "../views/WechatCallback.vue";
+import { ElMessage } from "element-plus";
 
 const routes = [
   { path: "/", name: "Home", component: Home },
@@ -44,6 +48,11 @@ const routes = [
     path: "/community",
     name: "Community",
     component: Community
+  },
+  {
+    path: "/prompts",
+    name: "PromptLibrary",
+    component: PromptLibrary
   },
   {
     path: "/wechat-callback",
@@ -85,6 +94,16 @@ const routes = [
         component: AdminAiCoze
       },
       {
+        path: "app-categories",
+        name: "AdminAppCategories",
+        component: AdminAppCategories
+      },
+      {
+        path: "community-prompts",
+        name: "AdminCommunityPrompts",
+        component: AdminCommunityPrompts
+      },
+      {
         path: "workflows",
         name: "AdminWorkflows",
         component: AdminWorkflows
@@ -116,7 +135,8 @@ router.beforeEach((to, from, next) => {
     if (to.meta.requiresAdmin) {
       next({ name: "AdminLogin", query: { redirect: to.fullPath } });
     } else {
-      next({ name: "Login", query: { redirect: to.fullPath } });
+      ElMessage.warning("未登录，请先登录");
+      next({ name: "Home", replace: true });
     }
   } else if (to.meta.requiresAdmin && user?.role !== "admin") {
     next({ name: "Home" });

@@ -1925,3 +1925,11 @@ body {
   cursor: not-allowed;
 }
 
+/* ElMessage 固定在视口正中，避免贴底/贴顶不易察觉 */
+body .el-message {
+  top: 50% !important;
+  bottom: auto !important;
+  left: 50% !important;
+  right: auto !important;
+  transform: translate(-50%, -50%) !important;
+}

@@ -5,6 +5,7 @@ const pool = require("../db");
 const config = require("../config");
 const authMiddleware = require("../middleware/auth");
 const adminMiddleware = require("../middleware/admin");
+const { getCategories, ALLOWED } = require("../lib/appCategories");
 
 const router = express.Router();
 
@@ -243,6 +244,15 @@ router.patch("/users/:id/status", authMiddleware, adminMiddleware, async (req, r
   }
 });
 
+/** 与前台 AI 应用 / 社区 / 提示词库统一的分类 key（只读） */
+router.get("/settings/app-categories", authMiddleware, adminMiddleware, async (req, res) => {
+  return res.json({
+    categories: getCategories(),
+    note:
+      "分类 key 与前台 frontend/src/constants/appCategories.js、后端 lib/appCategories.js 需保持一致；社区应用发布时选择其一。"
+  });
+});
+
 /** AI 应用 Coze 接口（生图 / 生视频；Token 仅在 .env：COZE_API_TOKEN） */
 router.get("/settings/coze-workflows", authMiddleware, adminMiddleware, async (req, res) => {
   try {
@@ -289,6 +299,105 @@ router.get("/settings/coze-workflows", authMiddleware, adminMiddleware, async (r
     return res.json(out);
   } catch (err) {
     console.error("读取 Coze 配置失败:", err);
+    return res.status(500).json({ message: "服务器错误" });
+  }
+});
+
+/** 社区提示词管理（审核 / 下架 / 删除） */
+router.get("/community-prompts", authMiddleware, adminMiddleware, async (req, res) => {
+  try {
+    const q = String(req.query.q || "").trim();
+    const status = String(req.query.status || "all").toLowerCase();
+    const category = String(req.query.category || "all").toLowerCase();
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const pageSize = Math.min(100, Math.max(10, Number(req.query.page_size) || 20));
+    const sort = String(req.query.sort || "heat").toLowerCase();
+
+    let where = "1=1";
+    const params = [];
+    if (status === "active") {
+      where += " AND p.is_active = 1";
+    } else if (status === "inactive") {
+      where += " AND p.is_active = 0";
+    }
+    if (category !== "all" && ALLOWED.has(category)) {
+      where += " AND p.category = ?";
+      params.push(category);
+    }
+    if (q) {
+      where += " AND (p.title LIKE ? OR p.prompt_text LIKE ? OR u.username LIKE ?)";
+      params.push(`%${q}%`, `%${q}%`, `%${q}%`);
+    }
+
+    const orderBy =
+      sort === "created"
+        ? "p.created_at DESC, p.id DESC"
+        : "(p.usage_count + p.like_count * 2) DESC, p.created_at DESC";
+
+    const offset = (page - 1) * pageSize;
+
+    const [rows] = await pool.execute(
+      `SELECT p.id, p.publisher_id, p.title, p.prompt_text, p.category, p.cover_url,
+              p.usage_count, p.like_count, p.is_active, p.created_at,
+              u.username AS publisher_name,
+              (p.usage_count + p.like_count * 2) AS heat
+       FROM community_prompts p
+       INNER JOIN users u ON u.id = p.publisher_id
+       WHERE ${where}
+       ORDER BY ${orderBy}
+       LIMIT ? OFFSET ?`,
+      [...params, pageSize, offset]
+    );
+    const [countRow] = await pool.execute(
+      `SELECT COUNT(*) AS total FROM community_prompts p
+       INNER JOIN users u ON u.id = p.publisher_id
+       WHERE ${where}`,
+      params
+    );
+    return res.json({
+      prompts: rows,
+      total: Number(countRow[0]?.total || 0),
+      page,
+      page_size: pageSize
+    });
+  } catch (err) {
+    if (err.code === "ER_NO_SUCH_TABLE" || err.errno === 1146) {
+      return res.json({ prompts: [], total: 0, page: 1, page_size: 20 });
+    }
+    console.error("管理员获取社区提示词失败:", err);
+    return res.status(500).json({ message: "服务器错误" });
+  }
+});
+
+router.patch("/community-prompts/:id", authMiddleware, adminMiddleware, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!id) return res.status(400).json({ message: "无效ID" });
+    const { is_active } = req.body;
+    if (is_active === undefined) {
+      return res.status(400).json({ message: "缺少 is_active" });
+    }
+    const active = Number(is_active) ? 1 : 0;
+    await pool.execute("UPDATE community_prompts SET is_active = ? WHERE id = ?", [active, id]);
+    return res.json({ message: active ? "已上架" : "已下架" });
+  } catch (err) {
+    console.error("更新社区提示词状态失败:", err);
+    return res.status(500).json({ message: "服务器错误" });
+  }
+});
+
+router.delete("/community-prompts/:id", authMiddleware, adminMiddleware, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!id) return res.status(400).json({ message: "无效ID" });
+    await pool.execute("DELETE FROM content_likes WHERE target_type = 'prompt' AND target_id = ?", [id]);
+    const [r] = await pool.execute("DELETE FROM community_prompts WHERE id = ?", [id]);
+    if (r.affectedRows === 0) {
+      return res.status(404).json({ message: "记录不存在" });
+    }
+    return res.json({ message: "已永久删除" });
+  } catch (err) {
+    console.error("删除社区提示词失败:", err);
     return res.status(500).json({ message: "服务器错误" });
   }
 });

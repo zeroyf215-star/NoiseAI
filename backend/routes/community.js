@@ -1,7 +1,14 @@
 const express = require("express");
 const pool = require("../db");
+const jwt = require("jsonwebtoken");
+const config = require("../config");
 const authMiddleware = require("../middleware/auth");
 const { recordConsumptionForVip } = require("../lib/spend");
+const {
+  normalizeCategory,
+  ALLOWED,
+  getCountTemplate
+} = require("../lib/appCategories");
 
 const router = express.Router();
 
@@ -35,28 +42,56 @@ function splitFee(creditsTotal) {
   return { platformFee, creatorNet };
 }
 
-function normalizeCategory(c) {
-  const allowed = ["video", "industry", "self_media", "tool"];
-  const s = String(c || "tool").toLowerCase();
-  return allowed.includes(s) ? s : "tool";
-}
-
-const APP_SELECT = `a.id, a.publisher_id, a.title, a.description, a.credits_per_use, a.ai_type, a.category, a.cover_url, a.usage_count, a.is_vip, a.is_active, a.created_at,
+const APP_SELECT = `a.id, a.publisher_id, a.title, a.description, a.credits_per_use, a.ai_type, a.category, a.cover_url, a.usage_count, a.like_count, a.is_vip, a.is_active, a.created_at,
               u.username AS publisher_name`;
+const PROMPT_SELECT = `p.id, p.publisher_id, p.title, p.prompt_text, p.category, p.cover_url, p.usage_count, p.like_count, p.is_active, p.created_at,
+              u.username AS publisher_name`;
+
+function resolveUserId(req) {
+  const authHeader = req.headers["authorization"];
+  if (!authHeader) return null;
+  const parts = authHeader.split(" ");
+  if (parts.length !== 2 || parts[0] !== "Bearer") return null;
+  try {
+    const decoded = jwt.verify(parts[1], config.jwtSecret);
+    return decoded?.id || null;
+  } catch {
+    return null;
+  }
+}
 
 router.get("/apps/public/latest", async (req, res) => {
   try {
     const raw = Number(req.query.limit);
     const limit = Math.min(12, Math.max(1, Number.isFinite(raw) && raw > 0 ? raw : 4));
-    const [rows] = await pool.execute(
-      `SELECT ${APP_SELECT}
-       FROM community_apps a
-       INNER JOIN users u ON u.id = a.publisher_id
-       WHERE a.is_active = 1
-       ORDER BY a.created_at DESC, a.id DESC
-       LIMIT ?`,
-      [limit]
-    );
+    let rows;
+    try {
+      [rows] = await pool.execute(
+        `SELECT ${APP_SELECT}
+         FROM community_apps a
+         INNER JOIN users u ON u.id = a.publisher_id
+         WHERE a.is_active = 1
+         ORDER BY a.created_at DESC, a.id DESC
+         LIMIT ?`,
+        [limit]
+      );
+    } catch (e) {
+      if (e.code === "ER_BAD_FIELD_ERROR" || e.errno === 1054) {
+        [rows] = await pool.execute(
+          `SELECT a.id, a.publisher_id, a.title, a.description, a.credits_per_use, a.ai_type, a.category, a.cover_url, a.usage_count, a.is_vip, a.is_active, a.created_at,
+                  u.username AS publisher_name
+           FROM community_apps a
+           INNER JOIN users u ON u.id = a.publisher_id
+           WHERE a.is_active = 1
+           ORDER BY a.created_at DESC, a.id DESC
+           LIMIT ?`,
+          [limit]
+        );
+        rows = rows.map((r) => ({ ...r, like_count: 0 }));
+      } else {
+        throw e;
+      }
+    }
     return res.json({ apps: rows });
   } catch (err) {
     console.error("社区最新应用（公开）错误:", err);
@@ -67,9 +102,10 @@ router.get("/apps/public/latest", async (req, res) => {
 /** 公开浏览：无需登录；使用应用见 POST /apps/:id/use */
 router.get("/apps/browse", async (req, res) => {
   try {
+    const uid = resolveUserId(req);
     const q = String(req.query.q || "").trim();
     let category = String(req.query.category || "all").toLowerCase();
-    const allowedFilter = ["all", "video", "industry", "self_media", "tool"];
+    const allowedFilter = ["all", ...Array.from(ALLOWED)];
     if (!allowedFilter.includes(category)) category = "all";
 
     let where = "a.is_active = 1";
@@ -83,15 +119,51 @@ router.get("/apps/browse", async (req, res) => {
       params.push(`%${q}%`, `%${q}%`);
     }
 
-    const [apps] = await pool.execute(
-      `SELECT ${APP_SELECT}
-       FROM community_apps a
-       INNER JOIN users u ON u.id = a.publisher_id
-       WHERE ${where}
-       ORDER BY a.created_at DESC, a.id DESC
-       LIMIT 300`,
-      params
-    );
+    let apps;
+    try {
+      [apps] = await pool.execute(
+        `SELECT ${APP_SELECT}
+         FROM community_apps a
+         INNER JOIN users u ON u.id = a.publisher_id
+         WHERE ${where}
+         ORDER BY a.created_at DESC, a.id DESC
+         LIMIT 300`,
+        params
+      );
+    } catch (e) {
+      if (e.code === "ER_BAD_FIELD_ERROR" || e.errno === 1054) {
+        [apps] = await pool.execute(
+          `SELECT a.id, a.publisher_id, a.title, a.description, a.credits_per_use, a.ai_type, a.category, a.cover_url, a.usage_count, a.is_vip, a.is_active, a.created_at,
+                  u.username AS publisher_name
+           FROM community_apps a
+           INNER JOIN users u ON u.id = a.publisher_id
+           WHERE ${where}
+           ORDER BY a.created_at DESC, a.id DESC
+           LIMIT 300`,
+          params
+        );
+        apps = apps.map((r) => ({ ...r, like_count: 0 }));
+      } else {
+        throw e;
+      }
+    }
+    let likedSet = new Set();
+    if (uid && apps.length) {
+      const ids = apps.map((a) => Number(a.id)).filter(Boolean);
+      if (ids.length) {
+        const marks = ids.map(() => "?").join(",");
+        const [likedRows] = await pool.execute(
+          `SELECT target_id FROM content_likes
+           WHERE user_id = ? AND target_type = 'app' AND target_id IN (${marks})`,
+          [uid, ...ids]
+        );
+        likedSet = new Set(likedRows.map((r) => Number(r.target_id)));
+      }
+    }
+    const appsOut = apps.map((a) => ({
+      ...a,
+      liked_by_me: likedSet.has(Number(a.id))
+    }));
 
     const [totalRow] = await pool.execute(
       `SELECT COUNT(*) AS total FROM community_apps a WHERE ${where}`,
@@ -104,13 +176,8 @@ router.get("/apps/browse", async (req, res) => {
     const [allRow] = await pool.execute(
       "SELECT COUNT(*) AS t FROM community_apps WHERE is_active = 1"
     );
-    const counts = {
-      all: Number(allRow[0]?.t || 0),
-      video: 0,
-      industry: 0,
-      self_media: 0,
-      tool: 0
-    };
+    const counts = getCountTemplate();
+    counts.all = Number(allRow[0]?.t || 0);
     catRows.forEach((row) => {
       if (Object.prototype.hasOwnProperty.call(counts, row.category)) {
         counts[row.category] = Number(row.c);
@@ -118,7 +185,7 @@ router.get("/apps/browse", async (req, res) => {
     });
 
     return res.json({
-      apps,
+      apps: appsOut,
       total: Number(totalRow[0]?.total || 0),
       counts
     });
@@ -130,13 +197,30 @@ router.get("/apps/browse", async (req, res) => {
 
 router.get("/apps", authMiddleware, async (req, res) => {
   try {
-    const [rows] = await pool.execute(
-      `SELECT ${APP_SELECT}
-       FROM community_apps a
-       INNER JOIN users u ON u.id = a.publisher_id
-       WHERE a.is_active = 1
-       ORDER BY a.id DESC`
-    );
+    let rows;
+    try {
+      [rows] = await pool.execute(
+        `SELECT ${APP_SELECT}
+         FROM community_apps a
+         INNER JOIN users u ON u.id = a.publisher_id
+         WHERE a.is_active = 1
+         ORDER BY a.id DESC`
+      );
+    } catch (e) {
+      if (e.code === "ER_BAD_FIELD_ERROR" || e.errno === 1054) {
+        [rows] = await pool.execute(
+          `SELECT a.id, a.publisher_id, a.title, a.description, a.credits_per_use, a.ai_type, a.category, a.cover_url, a.usage_count, a.is_vip, a.is_active, a.created_at,
+                  u.username AS publisher_name
+           FROM community_apps a
+           INNER JOIN users u ON u.id = a.publisher_id
+           WHERE a.is_active = 1
+           ORDER BY a.id DESC`
+        );
+        rows = rows.map((r) => ({ ...r, like_count: 0 }));
+      } else {
+        throw e;
+      }
+    }
     return res.json({ apps: rows });
   } catch (err) {
     console.error("社区应用列表错误:", err);
@@ -147,7 +231,7 @@ router.get("/apps", authMiddleware, async (req, res) => {
 router.get("/apps/mine", authMiddleware, async (req, res) => {
   const uid = req.user.id;
   const fullSql =
-    "SELECT id, publisher_id, title, description, credits_per_use, ai_type, category, cover_url, usage_count, is_vip, is_active, created_at FROM community_apps WHERE publisher_id = ? ORDER BY id DESC";
+    "SELECT id, publisher_id, title, description, credits_per_use, ai_type, category, cover_url, usage_count, like_count, is_vip, is_active, created_at FROM community_apps WHERE publisher_id = ? ORDER BY id DESC";
   try {
     const [rows] = await pool.execute(fullSql, [uid]);
     return res.json({ apps: rows });
@@ -158,7 +242,7 @@ router.get("/apps/mine", authMiddleware, async (req, res) => {
           "SELECT id, publisher_id, title, description, credits_per_use, ai_type, category, cover_url, is_vip, is_active, created_at FROM community_apps WHERE publisher_id = ? ORDER BY id DESC",
           [uid]
         );
-        const apps = rows.map((r) => ({ ...r, usage_count: 0 }));
+        const apps = rows.map((r) => ({ ...r, usage_count: 0, like_count: 0 }));
         return res.json({ apps });
       } catch (e2) {
         console.error("我的社区应用错误:", e2);
@@ -180,7 +264,7 @@ router.post("/apps", authMiddleware, async (req, res) => {
     if (!Number.isFinite(c) || c < 1 || c > 10000) {
       return res.status(400).json({ message: "单次费用须为 1～10000 的整数" });
     }
-    const type = ["text", "image", "link"].includes(ai_type) ? ai_type : "text";
+    const type = ["text", "image", "video", "link"].includes(ai_type) ? ai_type : "text";
     const cat = normalizeCategory(category);
     const desc = description != null ? String(description).slice(0, 2000) : "";
     const cover = cover_url != null ? String(cover_url).slice(0, 500) : "";
@@ -220,7 +304,7 @@ router.put("/apps/:id", authMiddleware, async (req, res) => {
     if (!t) {
       return res.status(400).json({ message: "标题不能为空" });
     }
-    const type = ["text", "image", "link"].includes(ai_type) ? ai_type : "text";
+    const type = ["text", "image", "video", "link"].includes(ai_type) ? ai_type : "text";
     const cat = normalizeCategory(category);
     const desc = description != null ? String(description).slice(0, 2000) : "";
     const cover = cover_url != null ? String(cover_url).slice(0, 500) : "";
@@ -356,6 +440,229 @@ router.post("/apps/:id/use", authMiddleware, async (req, res) => {
     });
   } catch (err) {
     console.error("使用社区应用错误:", err);
+    try {
+      await conn.rollback();
+    } catch {}
+    conn.release();
+    return res.status(500).json({ message: "服务器错误" });
+  }
+});
+
+router.post("/apps/:id/like", authMiddleware, async (req, res) => {
+  const conn = await pool.getConnection();
+  try {
+    const appId = Number(req.params.id);
+    if (!appId) {
+      conn.release();
+      return res.status(400).json({ message: "无效应用" });
+    }
+    await conn.beginTransaction();
+    const [rows] = await conn.execute(
+      "SELECT id, like_count FROM community_apps WHERE id = ? LIMIT 1 FOR UPDATE",
+      [appId]
+    );
+    if (!rows.length) {
+      await conn.rollback();
+      conn.release();
+      return res.status(404).json({ message: "应用不存在" });
+    }
+    const uid = req.user.id;
+    const [likeRows] = await conn.execute(
+      "SELECT id FROM content_likes WHERE user_id = ? AND target_type = 'app' AND target_id = ? LIMIT 1",
+      [uid, appId]
+    );
+    let liked = false;
+    if (likeRows.length) {
+      await conn.execute("DELETE FROM content_likes WHERE id = ?", [likeRows[0].id]);
+      await conn.execute(
+        "UPDATE community_apps SET like_count = GREATEST(like_count - 1, 0) WHERE id = ?",
+        [appId]
+      );
+      liked = false;
+    } else {
+      await conn.execute(
+        "INSERT INTO content_likes (user_id, target_type, target_id) VALUES (?, 'app', ?)",
+        [uid, appId]
+      );
+      await conn.execute("UPDATE community_apps SET like_count = like_count + 1 WHERE id = ?", [appId]);
+      liked = true;
+    }
+    const [r2] = await conn.execute("SELECT like_count FROM community_apps WHERE id = ? LIMIT 1", [appId]);
+    await conn.commit();
+    conn.release();
+    return res.json({ liked, like_count: Number(r2[0]?.like_count || 0) });
+  } catch (err) {
+    console.error("应用点赞错误:", err);
+    try {
+      await conn.rollback();
+    } catch {}
+    conn.release();
+    return res.status(500).json({ message: "服务器错误" });
+  }
+});
+
+router.get("/prompts/browse", async (req, res) => {
+  try {
+    const uid = resolveUserId(req);
+    const q = String(req.query.q || "").trim();
+    let category = String(req.query.category || "all").toLowerCase();
+    const allowedFilter = ["all", ...Array.from(ALLOWED)];
+    if (!allowedFilter.includes(category)) category = "all";
+
+    let where = "p.is_active = 1";
+    const params = [];
+    if (category !== "all") {
+      where += " AND p.category = ?";
+      params.push(category);
+    }
+    if (q) {
+      where += " AND (p.title LIKE ? OR p.prompt_text LIKE ?)";
+      params.push(`%${q}%`, `%${q}%`);
+    }
+
+    const [rows] = await pool.execute(
+      `SELECT ${PROMPT_SELECT}
+       FROM community_prompts p
+       INNER JOIN users u ON u.id = p.publisher_id
+       WHERE ${where}
+       ORDER BY (p.usage_count + p.like_count * 2) DESC, p.created_at DESC
+       LIMIT 300`,
+      params
+    );
+    let likedSet = new Set();
+    if (uid && rows.length) {
+      const ids = rows.map((a) => Number(a.id)).filter(Boolean);
+      if (ids.length) {
+        const marks = ids.map(() => "?").join(",");
+        const [likedRows] = await pool.execute(
+          `SELECT target_id FROM content_likes
+           WHERE user_id = ? AND target_type = 'prompt' AND target_id IN (${marks})`,
+          [uid, ...ids]
+        );
+        likedSet = new Set(likedRows.map((r) => Number(r.target_id)));
+      }
+    }
+    const prompts = rows.map((r) => ({
+      ...r,
+      heat: Number(r.usage_count || 0) + Number(r.like_count || 0) * 2,
+      liked_by_me: likedSet.has(Number(r.id))
+    }));
+    const [totalRows] = await pool.execute(`SELECT COUNT(*) AS total FROM community_prompts p WHERE ${where}`, params);
+    return res.json({
+      prompts,
+      total: Number(totalRows[0]?.total || 0)
+    });
+  } catch (err) {
+    if (err.code === "ER_NO_SUCH_TABLE" || err.errno === 1146) {
+      return res.json({ prompts: [], total: 0 });
+    }
+    console.error("社区提示词浏览错误:", err);
+    return res.status(500).json({ message: "服务器错误" });
+  }
+});
+
+router.post("/prompts", authMiddleware, async (req, res) => {
+  try {
+    const title = String(req.body.title || "").trim();
+    const promptText = String(req.body.prompt_text || "").trim();
+    const category = normalizeCategory(req.body.category || "prompt");
+    const cover = String(req.body.cover_url || "").trim().slice(0, 500);
+    if (!title) return res.status(400).json({ message: "标题不能为空" });
+    if (!promptText) return res.status(400).json({ message: "提示词内容不能为空" });
+    await pool.execute(
+      "INSERT INTO community_prompts (publisher_id, title, prompt_text, category, cover_url) VALUES (?, ?, ?, ?, ?)",
+      [req.user.id, title.slice(0, 200), promptText.slice(0, 6000), category, cover]
+    );
+    return res.status(201).json({ message: "提示词已提交到社区提示词库" });
+  } catch (err) {
+    console.error("创建社区提示词错误:", err);
+    return res.status(500).json({ message: "服务器错误" });
+  }
+});
+
+router.post("/prompts/:id/use", async (req, res) => {
+  const conn = await pool.getConnection();
+  try {
+    const id = Number(req.params.id);
+    if (!id) {
+      conn.release();
+      return res.status(400).json({ message: "无效ID" });
+    }
+    await conn.beginTransaction();
+    const [rows] = await conn.execute(
+      "SELECT id, title, prompt_text, usage_count FROM community_prompts WHERE id = ? AND is_active = 1 LIMIT 1 FOR UPDATE",
+      [id]
+    );
+    if (!rows.length) {
+      await conn.rollback();
+      conn.release();
+      return res.status(404).json({ message: "提示词不存在或已下架" });
+    }
+    await conn.execute("UPDATE community_prompts SET usage_count = usage_count + 1 WHERE id = ?", [id]);
+    const usageCount = Number(rows[0].usage_count || 0) + 1;
+    await conn.commit();
+    conn.release();
+    return res.json({
+      message: "已记录使用热度",
+      title: rows[0].title,
+      prompt_text: rows[0].prompt_text,
+      usage_count: usageCount
+    });
+  } catch (err) {
+    console.error("使用社区提示词错误:", err);
+    try {
+      await conn.rollback();
+    } catch {}
+    conn.release();
+    return res.status(500).json({ message: "服务器错误" });
+  }
+});
+
+router.post("/prompts/:id/like", authMiddleware, async (req, res) => {
+  const conn = await pool.getConnection();
+  try {
+    const promptId = Number(req.params.id);
+    if (!promptId) {
+      conn.release();
+      return res.status(400).json({ message: "无效提示词" });
+    }
+    await conn.beginTransaction();
+    const [rows] = await conn.execute(
+      "SELECT id, like_count FROM community_prompts WHERE id = ? LIMIT 1 FOR UPDATE",
+      [promptId]
+    );
+    if (!rows.length) {
+      await conn.rollback();
+      conn.release();
+      return res.status(404).json({ message: "提示词不存在" });
+    }
+    const uid = req.user.id;
+    const [likeRows] = await conn.execute(
+      "SELECT id FROM content_likes WHERE user_id = ? AND target_type = 'prompt' AND target_id = ? LIMIT 1",
+      [uid, promptId]
+    );
+    let liked = false;
+    if (likeRows.length) {
+      await conn.execute("DELETE FROM content_likes WHERE id = ?", [likeRows[0].id]);
+      await conn.execute(
+        "UPDATE community_prompts SET like_count = GREATEST(like_count - 1, 0) WHERE id = ?",
+        [promptId]
+      );
+      liked = false;
+    } else {
+      await conn.execute(
+        "INSERT INTO content_likes (user_id, target_type, target_id) VALUES (?, 'prompt', ?)",
+        [uid, promptId]
+      );
+      await conn.execute("UPDATE community_prompts SET like_count = like_count + 1 WHERE id = ?", [promptId]);
+      liked = true;
+    }
+    const [r2] = await conn.execute("SELECT like_count FROM community_prompts WHERE id = ? LIMIT 1", [promptId]);
+    await conn.commit();
+    conn.release();
+    return res.json({ liked, like_count: Number(r2[0]?.like_count || 0) });
+  } catch (err) {
+    console.error("提示词点赞错误:", err);
     try {
       await conn.rollback();
     } catch {}

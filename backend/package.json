@@ -10,7 +10,10 @@
     "migrate:community": "node scripts/migrate-community.js",
     "migrate:community-browse": "node scripts/migrate-community-browse.js",
     "migrate:wallet-decibel": "node scripts/migrate-wallet-decibel.js",
-    "migrate:vip-withdraw": "node scripts/migrate-vip-withdraw.js"
+    "migrate:vip-withdraw": "node scripts/migrate-vip-withdraw.js",
+    "migrate:ai-scene": "node scripts/migrate-ai-usage-scene.js",
+    "migrate:app-categories": "node scripts/migrate-community-category-keys.js",
+    "migrate:community-prompts-likes": "node scripts/migrate-community-prompts-likes.js"
   },
   "dependencies": {
     "bcrypt": "^5.1.1",

@@ -13,6 +13,7 @@ const communityRoutes = require("./routes/community");
 const walletRoutes = require("./routes/wallet");
 const creatorRoutes = require("./routes/creator");
 const wechatRoutes = require("./routes/wechat");
+const { getCategories } = require("./lib/appCategories");
 
 const app = express();
 
@@ -27,6 +28,10 @@ app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
 app.get("/api/health", (req, res) => {
   res.json({ status: "ok", timestamp: new Date().toISOString() });
+});
+
+app.get("/api/meta/app-categories", (req, res) => {
+  res.json({ categories: getCategories() });
 });
 
 app.use("/api/auth", authRoutes);

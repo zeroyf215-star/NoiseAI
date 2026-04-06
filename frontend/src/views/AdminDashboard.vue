@@ -19,6 +19,16 @@
         <el-button type="primary" @click="goAiCoze">进入</el-button>
       </div>
       <div class="admin-card">
+        <h3>应用分类说明</h3>
+        <p>查看与前台 AI 应用、社区、提示词库一致的应用分类 key。</p>
+        <el-button @click="goAppCategories">进入</el-button>
+      </div>
+      <div class="admin-card">
+        <h3>社区提示词</h3>
+        <p>审核、下架或删除用户提交的社区提示词。</p>
+        <el-button type="primary" @click="goCommunityPrompts">进入</el-button>
+      </div>
+      <div class="admin-card">
         <h3>系统设置</h3>
         <p>查看服务状态与快捷入口。</p>
         <el-button @click="goSettings">进入</el-button>
@@ -34,5 +44,7 @@ const goUsers = () => router.push("/admin/users");
 const goBanners = () => router.push("/admin/banners");
 const goSettings = () => router.push("/admin/settings");
 const goAiCoze = () => router.push("/admin/ai-coze");
+const goAppCategories = () => router.push("/admin/app-categories");
+const goCommunityPrompts = () => router.push("/admin/community-prompts");
 </script>
 

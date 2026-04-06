@@ -12,6 +12,7 @@ const {
   monthlyFreeDecibelAllowance
 } = require("../lib/vip");
 const { generateMedia } = require("../lib/coze");
+const { normalizeCategory } = require("../lib/appCategories");
 
 const router = express.Router();
 
@@ -114,6 +115,12 @@ router.post("/use", authMiddleware, async (req, res) => {
   try {
     const { type, content } = req.body;
     const userId = req.user.id;
+    let scene = null;
+    if (req.body.scene != null && String(req.body.scene).trim() !== "") {
+      scene = normalizeCategory(req.body.scene);
+    } else if (req.body.category != null && String(req.body.category).trim() !== "") {
+      scene = normalizeCategory(req.body.category);
+    }
 
     if (!type || !content) {
       conn.release();
@@ -205,10 +212,21 @@ router.post("/use", authMiddleware, async (req, res) => {
     if (imageUrl) storedResult += `\n[image_url] ${imageUrl}`;
     if (videoUrl) storedResult += `\n[video_url] ${videoUrl}`;
 
-    await conn.execute(
-      "INSERT INTO ai_usage_logs (user_id, type, content, result, status) VALUES (?, ?, ?, ?, ?)",
-      [userId, type, content, storedResult, "success"]
-    );
+    try {
+      await conn.execute(
+        "INSERT INTO ai_usage_logs (user_id, type, scene, content, result, status) VALUES (?, ?, ?, ?, ?, ?)",
+        [userId, type, scene, content, storedResult, "success"]
+      );
+    } catch (insertErr) {
+      if (insertErr.code === "ER_BAD_FIELD_ERROR" || insertErr.errno === 1054) {
+        await conn.execute(
+          "INSERT INTO ai_usage_logs (user_id, type, content, result, status) VALUES (?, ?, ?, ?, ?)",
+          [userId, type, content, storedResult, "success"]
+        );
+      } else {
+        throw insertErr;
+      }
+    }
 
     await conn.commit();
     conn.release();
@@ -233,10 +251,22 @@ router.post("/use", authMiddleware, async (req, res) => {
 router.get("/logs", authMiddleware, async (req, res) => {
   try {
     const userId = req.user.id;
-    const [rows] = await pool.execute(
-      "SELECT id, type, content, status, created_at FROM ai_usage_logs WHERE user_id = ? ORDER BY created_at DESC LIMIT 50",
-      [userId]
-    );
+    let rows;
+    try {
+      [rows] = await pool.execute(
+        "SELECT id, type, scene, content, status, created_at FROM ai_usage_logs WHERE user_id = ? ORDER BY created_at DESC LIMIT 50",
+        [userId]
+      );
+    } catch (e) {
+      if (e.code === "ER_BAD_FIELD_ERROR" || e.errno === 1054) {
+        [rows] = await pool.execute(
+          "SELECT id, type, content, status, created_at FROM ai_usage_logs WHERE user_id = ? ORDER BY created_at DESC LIMIT 50",
+          [userId]
+        );
+      } else {
+        throw e;
+      }
+    }
     return res.json({ logs: rows });
   } catch (err) {
     console.error("获取 AI 记录错误:", err);

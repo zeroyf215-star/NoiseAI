@@ -4,13 +4,21 @@
       <RouterLink to="/" class="logo nav-logo">诺伊斯AI Noise.com</RouterLink>
       <div class="nav-right-group">
         <RouterLink to="/" class="nav-link" :class="linkClass('/')">首页</RouterLink>
+        <RouterLink to="/prompts" class="nav-link" :class="linkClass('/prompts')">
+          社区提示词库
+        </RouterLink>
         <RouterLink to="/ai" class="nav-link" :class="linkClass('/ai')">
           AI应用
         </RouterLink>
         <RouterLink to="/community" class="nav-link" :class="linkClass('/community')">
           社区AI应用
         </RouterLink>
-        <RouterLink to="/profile" class="nav-link" :class="linkClass('/profile')">
+        <RouterLink
+          v-if="user"
+          to="/profile"
+          class="nav-link"
+          :class="linkClass('/profile')"
+        >
           个人中心
         </RouterLink>
         <div v-if="user" class="user-chip">
@@ -49,6 +57,12 @@ const absUrl = (url) => {
 };
 
 const linkClass = (path) => {
+  if (path === "/community") {
+    return route.path.startsWith("/community") ? "active-link" : "";
+  }
+  if (path === "/prompts") {
+    return route.path.startsWith("/prompts") ? "active-link" : "";
+  }
   return route.path === path ? "active-link" : "";
 };
 

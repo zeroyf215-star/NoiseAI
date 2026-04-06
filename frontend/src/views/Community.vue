@@ -20,11 +20,11 @@
         <aside class="community-sidebar">
           <div class="sidebar-title">
             <span class="sidebar-icon">▦</span>
-            工作流分类
+            应用分类
           </div>
           <div class="category-grid">
             <button
-              v-for="c in categoryList"
+              v-for="c in COMMUNITY_CATEGORY_LIST"
               :key="c.key"
               type="button"
               class="category-pill"
@@ -44,7 +44,7 @@
           </div>
           <div class="main-divider" />
 
-          <p v-if="!loggedIn" class="community-guest-tip">浏览无需登录；点击使用工作流时将跳转登录。</p>
+          <p v-if="!loggedIn" class="community-guest-tip">浏览无需登录；点赞或使用时会提示登录。</p>
 
           <el-alert
             v-if="loggedIn && quota !== null"
@@ -73,7 +73,7 @@
                 <span v-if="app.is_vip" class="badge-vip">VIP</span>
                 <span class="badge-uses">
                   <span class="uses-ico" aria-hidden="true">⬇</span>
-                  {{ app.usage_count ?? 0 }}
+                  {{ calcHeat(app) }}
                 </span>
               </div>
               <div class="tile-body">
@@ -81,6 +81,20 @@
                 <p class="tile-sub">
                   @{{ app.publisher_name }} · 单次 {{ app.credits_per_use }} 分贝
                 </p>
+                <div class="tile-meta">
+                  <span>使用 {{ app.usage_count ?? 0 }}</span>
+                  <span>点赞 {{ app.like_count ?? 0 }}</span>
+                </div>
+                <div class="tile-actions" @click.stop>
+                  <el-button
+                    size="small"
+                    plain
+                    :class="{ liked: app.liked_by_me }"
+                    @click.stop="toggleLike(app)"
+                  >
+                    👍 {{ app.like_count ?? 0 }}
+                  </el-button>
+                </div>
               </div>
             </article>
           </div>
@@ -110,39 +124,23 @@
 
 <script setup>
 import { ref, onMounted, computed } from "vue";
-import { useRouter, useRoute } from "vue-router";
 import {
   apiBrowseCommunityApps,
   apiUseCommunityApp,
   apiGetQuota,
-  apiGetCurrentUser
+  apiGetCurrentUser,
+  apiLikeCommunityApp
 } from "../api";
 import { ElMessage } from "element-plus";
-
-const router = useRouter();
-const route = useRoute();
+import { COMMUNITY_CATEGORY_LIST } from "../constants/appCategories";
 
 const hasToken = () => !!localStorage.getItem("token");
-
-const categoryList = [
-  { key: "all", label: "全部" },
-  { key: "video", label: "视频类" },
-  { key: "industry", label: "行业" },
-  { key: "self_media", label: "自媒体" },
-  { key: "tool", label: "工具类" }
-];
 
 const searchQ = ref("");
 const activeCategory = ref("all");
 const apps = ref([]);
 const total = ref(0);
-const counts = ref({
-  all: 0,
-  video: 0,
-  industry: 0,
-  self_media: 0,
-  tool: 0
-});
+const counts = ref({});
 
 const quota = ref(null);
 const me = ref(null);
@@ -161,14 +159,16 @@ const isOwnApp = computed(() => {
 });
 
 const currentCategoryTitle = computed(() => {
-  const f = categoryList.find((c) => c.key === activeCategory.value);
-  return f ? `${f.label}工作流` : "全部工作流";
+  const f = COMMUNITY_CATEGORY_LIST.find((c) => c.key === activeCategory.value);
+  return f ? `${f.label} · 社区应用` : "全部社区应用";
 });
 
 const categoryCount = (key) => {
   if (key === "all") return counts.value.all ?? 0;
   return counts.value[key] ?? 0;
 };
+
+const calcHeat = (app) => Number(app.usage_count || 0) + Number(app.like_count || 0) * 2;
 
 const coverGradient = (id) => {
   const n = Number(id) || 0;
@@ -192,7 +192,7 @@ const fetchBrowse = async () => {
     apps.value = res.data.apps || [];
     total.value = res.data.total ?? 0;
     if (res.data.counts) {
-      counts.value = { ...counts.value, ...res.data.counts };
+      counts.value = res.data.counts;
     }
   } catch {
     apps.value = [];
@@ -241,8 +241,7 @@ const loadMe = async () => {
 
 const openUse = (app) => {
   if (!hasToken()) {
-    ElMessage.info("请先登录后再使用社区应用");
-    router.push({ name: "Login", query: { redirect: route.fullPath } });
+    ElMessage.warning("未登录，请先登录");
     return;
   }
   current.value = app;
@@ -263,7 +262,7 @@ const submitUse = async () => {
   useError.value = "";
   if (!hasToken()) {
     useVisible.value = false;
-    router.push({ name: "Login", query: { redirect: route.fullPath } });
+    ElMessage.warning("未登录，请先登录");
     return;
   }
   if (!useContent.value.trim()) {
@@ -284,6 +283,20 @@ const submitUse = async () => {
     useError.value = e.response?.data?.message || "请求失败";
   } finally {
     useLoading.value = false;
+  }
+};
+
+const toggleLike = async (app) => {
+  if (!hasToken()) {
+    ElMessage.warning("未登录，请先登录");
+    return;
+  }
+  try {
+    const res = await apiLikeCommunityApp(app.id);
+    app.like_count = Number(res.data.like_count || 0);
+    app.liked_by_me = !!res.data.liked;
+  } catch (e) {
+    ElMessage.error(e.response?.data?.message || "点赞失败");
   }
 };
 
@@ -575,6 +588,23 @@ onMounted(async () => {
   margin: 0;
   font-size: 12px;
   color: #94a3b8;
+}
+
+.tile-meta {
+  margin-top: 8px;
+  display: flex;
+  gap: 10px;
+  font-size: 12px;
+  color: #93c5fd;
+}
+
+.tile-actions {
+  margin-top: 8px;
+}
+
+.liked {
+  border-color: #f59e0b;
+  color: #f59e0b;
 }
 
 .community-empty {

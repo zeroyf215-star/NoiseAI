@@ -29,6 +29,20 @@
         <RouterLink to="/admin/ai-coze" class="admin-link" :class="{ active: isActive('/admin/ai-coze') }">
           AI 应用接口
         </RouterLink>
+        <RouterLink
+          to="/admin/app-categories"
+          class="admin-link"
+          :class="{ active: isActive('/admin/app-categories') }"
+        >
+          应用分类说明
+        </RouterLink>
+        <RouterLink
+          to="/admin/community-prompts"
+          class="admin-link"
+          :class="{ active: isActive('/admin/community-prompts') }"
+        >
+          社区提示词
+        </RouterLink>
         <RouterLink to="/admin/settings" class="admin-link" :class="{ active: isActive('/admin/settings') }">
           系统设置
         </RouterLink>
