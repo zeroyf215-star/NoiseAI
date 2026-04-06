@@ -1,0 +1,93 @@
+<view class="container login-page">
+  <view class="login-header">
+    <text class="login-logo">NOISE AI</text>
+    <text class="login-desc text-secondary">AI 创造之旅，从这里开始</text>
+  </view>
+
+  <!-- Tab 切换 -->
+  <view class="mode-tabs">
+    <view class="mode-tab {{mode === 'wechat' ? 'active' : ''}}" bindtap="switchMode" data-mode="wechat">微信登录</view>
+    <view class="mode-tab {{mode === 'account' ? 'active' : ''}}" bindtap="switchMode" data-mode="account">账号登录</view>
+    <view class="mode-tab {{mode === 'register' ? 'active' : ''}}" bindtap="switchMode" data-mode="register">注册</view>
+  </view>
+
+  <!-- 微信快速登录 -->
+  <view class="glass-card form-card" wx:if="{{mode === 'wechat'}}">
+    <text class="form-title">微信快速登录</text>
+    <text class="form-sub text-secondary">使用微信账号一键登录/注册，无需输入密码</text>
+    <button class="btn-wechat wx-login-btn" loading="{{loading}}" bindtap="wechatLogin">
+      微信一键登录
+    </button>
+    <text class="form-hint text-muted">首次使用将自动注册 Noise AI 账号</text>
+  </view>
+
+  <!-- 账号密码登录 -->
+  <view class="glass-card form-card" wx:if="{{mode === 'account'}}">
+    <text class="form-title">账号密码登录</text>
+    <input
+      class="noise-input form-input"
+      placeholder="用户名 / 邮箱 / 手机号"
+      placeholder-class="noise-input-placeholder"
+      value="{{identifier}}"
+      bindinput="onInput"
+      data-field="identifier"
+    />
+    <input
+      class="noise-input form-input"
+      placeholder="密码"
+      placeholder-class="noise-input-placeholder"
+      password
+      value="{{password}}"
+      bindinput="onInput"
+      data-field="password"
+    />
+    <button class="btn-primary" loading="{{loading}}" bindtap="accountLogin">登录</button>
+    <text class="form-hint text-muted">在小程序内登录将自动绑定微信</text>
+  </view>
+
+  <!-- 注册 -->
+  <view class="glass-card form-card" wx:if="{{mode === 'register'}}">
+    <text class="form-title">注册新账号</text>
+    <input
+      class="noise-input form-input"
+      placeholder="用户名"
+      placeholder-class="noise-input-placeholder"
+      value="{{regUsername}}"
+      bindinput="onInput"
+      data-field="regUsername"
+    />
+    <input
+      class="noise-input form-input"
+      placeholder="手机号"
+      placeholder-class="noise-input-placeholder"
+      type="number"
+      value="{{regPhone}}"
+      bindinput="onInput"
+      data-field="regPhone"
+    />
+    <input
+      class="noise-input form-input"
+      placeholder="密码"
+      placeholder-class="noise-input-placeholder"
+      password
+      value="{{regPassword}}"
+      bindinput="onInput"
+      data-field="regPassword"
+    />
+    <input
+      class="noise-input form-input"
+      placeholder="确认密码"
+      placeholder-class="noise-input-placeholder"
+      password
+      value="{{regConfirm}}"
+      bindinput="onInput"
+      data-field="regConfirm"
+    />
+    <button class="btn-primary" loading="{{loading}}" bindtap="register">注册</button>
+  </view>
+
+  <!-- 错误提示 -->
+  <view class="error-bar" wx:if="{{error}}">
+    <text class="error-text">{{error}}</text>
+  </view>
+</view>

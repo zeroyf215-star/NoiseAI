@@ -1,0 +1,105 @@
+<view class="container home-page">
+  <!-- Banner 轮播 -->
+  <swiper
+    class="hero-swiper"
+    indicator-dots
+    indicator-color="rgba(255,255,255,0.3)"
+    indicator-active-color="#00eaff"
+    autoplay
+    interval="5000"
+    circular
+    wx:if="{{banners.length}}"
+  >
+    <swiper-item wx:for="{{banners}}" wx:key="id">
+      <view class="slide">
+        <image class="slide-bg" src="{{item.image_url}}" mode="aspectFill" />
+        <view class="slide-mask">
+          <text class="slide-sub">{{item.subtitle}}</text>
+          <text class="slide-title">{{item.title}}</text>
+          <view class="slide-btn" bindtap="goAi">{{item.button_text || '了解更多'}}</view>
+        </view>
+      </view>
+    </swiper-item>
+  </swiper>
+
+  <view class="hero-fallback" wx:else>
+    <view class="slide-mask">
+      <text class="slide-sub">全民 AI 能力提升</text>
+      <text class="slide-title">诺伊斯 AI 平台生态</text>
+      <view class="slide-btn" bindtap="goAi">立即体验</view>
+    </view>
+  </view>
+
+  <!-- 每日推荐 -->
+  <view class="section">
+    <text class="section-title">每日推荐</text>
+    <text class="section-sub">高质量，高效的完成您的工作</text>
+    <scroll-view scroll-x class="workflow-scroll" enhanced show-scrollbar="{{false}}">
+      <view class="workflow-scroll-inner">
+        <view
+          class="wf-card"
+          wx:for="{{workflows}}"
+          wx:key="id"
+          bindtap="goAi"
+        >
+          <image class="wf-img" src="{{item.image_url}}" mode="aspectFill" />
+          <view class="wf-body">
+            <text class="wf-title">{{item.title}}</text>
+            <text class="wf-desc">{{item.description}}</text>
+          </view>
+        </view>
+        <view class="wf-card wf-cta" bindtap="goAi">
+          <text class="wf-cta-title">获取更多\n优质工作流</text>
+          <text class="wf-cta-desc">覆盖电商、设计、视频等场景</text>
+        </view>
+      </view>
+    </scroll-view>
+  </view>
+
+  <!-- 社区最新 -->
+  <view class="section">
+    <text class="section-title">社区最新AI工作流</text>
+    <text class="section-sub">发现创作者分享的 AI 应用</text>
+    <view class="community-grid">
+      <view
+        class="cm-card"
+        wx:for="{{communityLatest}}"
+        wx:key="id"
+        bindtap="goCommunity"
+      >
+        <view class="cm-cover" wx:if="{{item.cover_url}}">
+          <image class="cm-cover-img" src="{{item.cover_url}}" mode="aspectFill" />
+          <text class="cm-badge">社区</text>
+        </view>
+        <view class="cm-cover cm-cover-gradient" wx:else style="background: {{item.gradient}}">
+          <text class="cm-badge">社区</text>
+          <text class="cm-pub">@{{item.publisher_name}}</text>
+        </view>
+        <view class="cm-body">
+          <text class="cm-title">{{item.title}}</text>
+          <text class="cm-meta">单次 {{item.credits_per_use}} 分贝</text>
+        </view>
+      </view>
+    </view>
+    <view class="more-btn" bindtap="goCommunity">
+      <text>查看更多社区应用 →</text>
+    </view>
+  </view>
+
+  <!-- 平台数据 -->
+  <view class="section stats-section">
+    <text class="section-title">平台数据一览</text>
+    <text class="section-sub">累计用户、AI 生成次数持续增长</text>
+    <view class="stats-grid">
+      <view class="stat-item" wx:for="{{platformStats}}" wx:key="label">
+        <text class="stat-value">{{item.value}}</text>
+        <text class="stat-label">{{item.label}}</text>
+      </view>
+    </view>
+    <view class="cta-box glass-card">
+      <text class="cta-title">准备好开启 AI 创作之旅了吗？</text>
+      <text class="cta-desc">免费注册，立即领取新用户体验额度</text>
+      <button class="btn-primary cta-register-btn" bindtap="goRegister">免费注册</button>
+    </view>
+  </view>
+</view>

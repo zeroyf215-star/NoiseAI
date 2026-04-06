@@ -1,0 +1,94 @@
+<view class="container ai-page">
+  <!-- 余额信息 -->
+  <view class="glass-card quota-card" wx:if="{{loggedIn}}">
+    <view class="quota-row">
+      <view class="quota-item">
+        <text class="quota-label">分贝余额</text>
+        <text class="quota-value text-cyan">{{quota !== null ? quota : '--'}}</text>
+      </view>
+      <view class="quota-item">
+        <text class="quota-label">免费分贝</text>
+        <text class="quota-value text-blue">{{freeBalance !== null ? freeBalance : '--'}}</text>
+      </view>
+      <view class="quota-item">
+        <text class="quota-label">VIP等级</text>
+        <text class="quota-value text-gold">VIP{{vipLevel}}</text>
+      </view>
+    </view>
+  </view>
+  <view class="glass-card guest-hint" wx:else>
+    <text class="guest-hint-text">未登录：可浏览并填写内容；点击「生成」时将前往登录。</text>
+  </view>
+
+  <!-- AI 类型选择 -->
+  <view class="type-selector">
+    <view
+      wx:for="{{types}}"
+      wx:key="key"
+      class="type-pill {{aiType === item.key ? 'active' : ''}}"
+      bindtap="selectType"
+      data-type="{{item.key}}"
+    >{{item.label}}</view>
+  </view>
+
+  <!-- 输入区 -->
+  <view class="glass-card input-card">
+    <textarea
+      class="noise-input ai-textarea"
+      placeholder="{{aiType === 'text' ? '描述你想要生成的文本内容…' : '描述你想要生成的图片内容…'}}"
+      placeholder-class="noise-input-placeholder"
+      value="{{content}}"
+      bindinput="onContentInput"
+      maxlength="3000"
+      auto-height
+    />
+    <view class="input-footer">
+      <text class="char-count text-muted">{{content.length}}/3000</text>
+      <button class="btn-primary submit-btn" loading="{{loading}}" disabled="{{loading}}" bindtap="submit">
+        生成
+      </button>
+    </view>
+  </view>
+
+  <!-- 错误 -->
+  <view class="error-box glass-card" wx:if="{{error}}">
+    <text class="error-text">{{error}}</text>
+  </view>
+
+  <!-- 结果区 -->
+  <view class="glass-card result-card" wx:if="{{result || resultImage}}">
+    <view class="result-head">
+      <text class="section-title" style="margin-bottom:0">生成结果</text>
+      <text class="text-muted clear-btn" bindtap="clearResult">清除</text>
+    </view>
+    <view class="divider"></view>
+    <image
+      wx:if="{{resultImage}}"
+      class="result-image"
+      src="{{resultImage}}"
+      mode="widthFix"
+      show-menu-by-longpress
+    />
+    <text class="result-text" wx:if="{{result}}" selectable>{{result}}</text>
+  </view>
+
+  <!-- 历史记录（仅登录后） -->
+  <view class="log-toggle" wx:if="{{loggedIn}}" bindtap="toggleLogs">
+    <text class="text-cyan">{{showLogs ? '收起历史' : '查看历史记录'}}</text>
+  </view>
+  <view class="text-muted guest-log-tip" wx:else style="text-align:center;padding:16rpx 0;font-size:24rpx;">
+    登录后可查看使用历史
+  </view>
+
+  <view class="logs-list" wx:if="{{loggedIn && showLogs}}">
+    <view class="empty-text" wx:if="{{!logs.length}}">暂无历史记录</view>
+    <view class="log-item glass-card" wx:for="{{logs}}" wx:key="id">
+      <view class="log-head">
+        <text class="log-type tag-vip" style="background: linear-gradient(135deg, #3b82f6, #1d4ed8)">{{item.type}}</text>
+        <text class="text-muted">{{item.created_at}}</text>
+      </view>
+      <text class="log-content">{{item.content}}</text>
+      <text class="log-result text-secondary" wx:if="{{item.result}}">→ {{item.result}}</text>
+    </view>
+  </view>
+</view>

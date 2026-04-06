@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>诺伊斯网络 - AI生成·AI应用·AI游戏</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:"Orbitron","PingFang SC","Microsoft YaHei",sans-serif}
+body{background:#050505;color:#fff;overflow-x:hidden}
+/* 粒子背景 */
+#particles{position:fixed;top:0;left:0;width:100%;height:100%;z-index:-1}
+/* 导航栏 */
+.header{position:fixed;top:0;left:0;width:100%;padding:20px 5%;display:flex;justify-content:space-between;align-items:center;background:rgba(5,5,5,.7);backdrop-filter:blur(15px);z-index:999;border-bottom:1px solid rgba(0,234,255,.2);box-shadow:0 0 20px rgba(97,87,255,.2)}
+.logo{font-size:24px;font-weight:800;background:linear-gradient(90deg,#ff006e,#845ec2,#00eaff);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:0 0 10px rgba(0,234,255,.5)}
+.nav a{margin:0 18px;color:#ccc;text-decoration:none;font-weight:500;transition:.3s;position:relative}
+.nav a::after{content:'';position:absolute;bottom:-4px;left:0;width:0;height:2px;background:linear-gradient(90deg,#ff006e,#00eaff);transition:.3s}
+.nav a:hover{color:#00eaff;text-shadow:0 0 8px rgba(0,234,255,.8)}
+.nav a:hover::after{width:100%}
+/* 首屏 */
+.hero{height:100vh;display:flex;align-items:center;padding:0 5%;position:relative}
+.hero .content{max-width:750px;animation:fadeInUp 1s ease-out}
+.hero h1{font-size:64px;line-height:1.1;margin-bottom:24px;background:linear-gradient(90deg,#ff006e,#845ec2,#00eaff);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:0 0 20px rgba(0,234,255,.4)}
+
+/* 新增1：终端式打字机效果（首屏副标题） */
+.typed-text{
+  overflow: hidden;
+  border-right: 3px solid #00eaff;
+  white-space: nowrap;
+  animation: typing 4s steps(40, end), blink-caret 0.75s step-end infinite;
+  font-size:20px;color:#aaa;margin-bottom:40px;line-height:1.8;
+}
+@keyframes typing {
+  from {width: 0;}
+  to {width: 100%;}
+}
+@keyframes blink-caret {
+  from, to {border-color: transparent;}
+  50% {border-color: #00eaff;}
+}
+
+.btns{display:flex;gap:20px}
+.btn{padding:16px 32px;border-radius:10px;font-weight:700;text-decoration:none;transition:.3s;letter-spacing:1px}
+.btn.main{background:linear-gradient(90deg,#ff006e,#845ec2);color:#fff;box-shadow:0 0 15px rgba(255,0,110,.6)}
+.btn.main:hover{transform:translateY(-3px);box-shadow:0 0 25px rgba(255,0,110,.8)}
+.btn.ghost{border:1px solid rgba(0,234,255,.5);color:#fff;background:rgba(0,234,255,.05);box-shadow:0 0 10px rgba(0,234,255,.3)}
+.btn.ghost:hover{background:rgba(0,234,255,.1);box-shadow:0 0 20px rgba(0,234,255,.5)}
+
+/* 新增2：滚动触发的元素渐入（视差效果） */
+.section{
+  padding:100px 5%;position:relative;
+  opacity:0;transform: translateY(50px);
+  transition: opacity 0.8s ease, transform 0.8s ease;
+}
+.section.visible{
+  opacity:1;transform: translateY(0);
+}
+
+.title{text-align:center;margin-bottom:60px}
+.title h2{font-size:42px;margin-bottom:16px;background:linear-gradient(90deg,#ff006e,#00eaff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.title p{color:#888;font-size:18px}
+/* 业务卡片 */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:30px}
+.card{background:rgba(255,255,255,.03);border:1px solid rgba(255,0,110,.2);border-radius:20px;padding:36px;transition:.4s;backdrop-filter:blur(8px);box-shadow:0 0 20px rgba(0,0,0,.5)}
+.card:hover{transform:translateY(-8px);border-color:#00eaff;box-shadow:0 0 30px rgba(0,234,255,.3)}
+.card h3{margin-bottom:16px;font-size:24px;color:#00eaff}
+.card p{color:#aaa;line-height:1.7}
+/* 案例轮播 */
+.case{display:flex;gap:20px;overflow-x:auto;padding:20px 0;scrollbar-width:thin;scrollbar-color:#00eaff #050505}
+
+/* 新增3：赛博朋克风格加载图标（案例占位） */
+.case-item{
+  min-width:320px;height:200px;background:rgba(255,255,255,.05);
+  border:1px solid rgba(255,0,110,.2);border-radius:16px;
+  display:flex;align-items:center;justify-content:center;
+  color:#ccc;transition:.3s;position:relative;
+}
+.case-item::before{
+  content:'';position:absolute;width:40px;height:40px;
+  border:3px solid rgba(0,234,255,0.3);
+  border-top-color:#00eaff;border-radius:50%;
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  to {transform: rotate(360deg);}
+}
+.case-item span{position:relative;z-index:1;margin-left:50px;}
+.case-item:hover{border-color:#00eaff;box-shadow:0 0 20px rgba(0,234,255,.3)}
+
+/* 联系表单 */
+.form{max-width:600px;margin:0 auto;background:rgba(255,255,255,.03);border:1px solid rgba(0,234,255,.2);border-radius:20px;padding:40px;backdrop-filter:blur(8px)}
+.form input,.form textarea{width:100%;margin-bottom:20px;padding:14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,0,110,.2);border-radius:10px;color:#fff;outline:none}
+.form input:focus,.form textarea:focus{border-color:#00eaff;box-shadow:0 0 10px rgba(0,234,255,.3)}
+.form button{width:100%;padding:16px;background:linear-gradient(90deg,#ff006e,#845ec2);border:none;border-radius:10px;color:#fff;font-weight:700;cursor:pointer;transition:.3s}
+.form button:hover{box-shadow:0 0 20px rgba(255,0,110,.6)}
+/* 页脚 */
+.footer{padding:50px 5%;text-align:center;border-top:1px solid rgba(0,234,255,.2);color:#666}
+/* 基础动画 */
+@keyframes fadeInUp{from{opacity:0;transform:translateY(40px)}to{opacity:1;transform:translateY(0)}}
+
+/* AI 客服：独立层，始终在视口右下角，无额外白底 */
+#noise-ai-root{
+  position:fixed;
+  right:20px;
+  bottom:20px;
+  left:auto;
+  top:auto;
+  z-index:10050;
+  display:flex;
+  flex-direction:column;
+  align-items:flex-end;
+  gap:0;
+  pointer-events:none;
+  background:transparent;
+  border:none;
+  margin:0;
+  padding:0;
+  width:auto;
+  height:auto;
+  max-width:none;
+}
+#noise-ai-root > *{ pointer-events:auto; }
+#ai-widget-btn{
+  width:58px;height:58px;border:none;border-radius:50%;
+  background:#4f46e5;cursor:pointer;
+  box-shadow:0 8px 24px rgba(79,70,229,.45);
+  overflow:hidden;padding:0;flex-shrink:0;
+}
+#ai-widget-btn img{width:100%;height:100%;object-fit:cover;display:block;}
+#ai-panel{
+  display:none;
+  flex-direction:column;
+  width:min(92vw,380px);
+  height:min(72vh,560px);
+  max-height:calc(100vh - 120px);
+  margin-bottom:12px;
+  background:#fff;
+  border-radius:14px;
+  overflow:hidden;
+  box-shadow:0 20px 48px rgba(0,0,0,.35);
+}
+#ai-panel.open{ display:flex; }
+#ai-panel-header{
+  flex-shrink:0;
+  background:linear-gradient(135deg,#4338ca,#6366f1);
+  color:#fff;padding:12px 14px;font-weight:600;font-size:15px;
+}
+#ai-messages{
+  flex:1;min-height:0;
+  overflow-y:auto;padding:12px 14px;background:#f9fafb;
+}
+.ai-msg{margin-bottom:10px;display:flex;}
+.ai-msg.user{justify-content:flex-end;}
+.ai-bubble{
+  max-width:85%;padding:9px 12px;border-radius:12px;
+  line-height:1.45;white-space:pre-wrap;word-break:break-word;font-size:14px;
+}
+.ai-msg.user .ai-bubble{background:#4f46e5;color:#fff;border-bottom-right-radius:4px;}
+.ai-msg.bot .ai-bubble{background:#fff;color:#111827;border:1px solid #e5e7eb;border-bottom-left-radius:4px;}
+#ai-footer{
+  flex-shrink:0;
+  border-top:1px solid #e5e7eb;padding:10px;
+  display:flex;gap:8px;background:#fff;
+}
+#ai-input{
+  flex:1;border:1px solid #d1d5db;border-radius:10px;
+  padding:10px;resize:none;min-height:40px;max-height:88px;
+  font-size:14px;outline:none;font-family:inherit;
+}
+#ai-send{
+  border:none;background:#4f46e5;color:#fff;
+  border-radius:10px;padding:0 14px;cursor:pointer;font-weight:600;
+}
+</style>
+</head>
+<body>
+<!-- 粒子背景 -->
+<div id="particles"></div>
+
+<!-- 导航栏 -->
+<div class="header">
+    <div class="logo">诺伊斯网络 NOISE.AI</div>
+    <div class="nav">
+        <a href="#home">首页</a>
+        <a href="#service">产品服务</a>
+        <a href="#ability">AI能力</a>
+        <a href="#case">案例</a>
+        <a href="#about">关于我们</a>
+        <a href="#contact">联系我们</a>
+    </div>
+</div>
+
+<!-- 首屏 -->
+<section class="hero" id="home">
+    <div class="content">
+        <h1>让 AI 创造<br>不止于想象</h1>
+        <!-- 修改：副标题添加打字机样式类 -->
+        <p class="typed-text">诺伊斯网络专注于 AI 模型训练、AI 图像/视频生成、AI 应用开发与 AI 游戏研发，为企业与个人创作者提供全栈式人工智能解决方案。</p>
+        <div class="btns">
+            <a href="#service" class="btn main">立即体验</a>
+            <a href="#contact" class="btn ghost" id="btn-cooperate">商务合作</a>
+        </div>
+    </div>
+</section>
+
+<!-- 核心业务 -->
+<section class="section" id="service">
+    <div class="title">
+        <h2>核心业务</h2>
+        <p>AI 技术全场景落地</p>
+    </div>
+    <div class="grid">
+        <div class="card">
+            <h3>AI 图像生成</h3>
+            <p>文生图、图生图、风格迁移、高清修复、商业海报、IP 形象设计，支持企业级定制。</p>
+        </div>
+        <div class="card">
+            <h3>AI 视频生成</h3>
+            <p>文本生成视频、图片转动画、数字人播报、智能剪辑与特效生成，高效产出内容。</p>
+        </div>
+        <div class="card">
+            <h3>专属 AI 模型</h3>
+            <p>企业私有模型训练、行业模型微调、LoRA 模型定制服务，打造专属智能能力。</p>
+        </div>
+        <div class="card">
+            <h3>AI 应用开发</h3>
+            <p>AIGC 平台、智能小程序、AI 工具系统、企业智能解决方案，快速落地业务场景。</p>
+        </div>
+        <div class="card">
+            <h3>AI 游戏研发</h3>
+            <p>AIGC 游戏素材、智能 NPC、AI 剧情生成、独立游戏与虚拟世界，探索未来游戏形态。</p>
+        </div>
+    </div>
+</section>
+
+<!-- AI 能力 -->
+<section class="section" id="ability">
+    <div class="title">
+        <h2>AI 能力</h2>
+        <p>前沿技术驱动创新</p>
+    </div>
+    <div class="grid">
+        <div class="card">
+            <h3>文生图 / 图生图</h3>
+            <p>支持多种风格，从写实到二次元，高效生成高质量图像。</p>
+        </div>
+        <div class="card">
+            <h3>文生视频 / 图生视频</h3>
+            <p>一键生成动态内容，适配短视频、广告、动画等多种场景。</p>
+        </div>
+        <div class="card">
+            <h3>智能交互 / 数字人</h3>
+            <p>实时语音交互、数字人形象定制，打造沉浸式交互体验。</p>
+        </div>
+        <div class="card">
+            <h3>AIGC 引擎</h3>
+            <p>高性能生成引擎，支持高并发、大规模内容生成。</p>
+        </div>
+    </div>
+</section>
+
+<!-- 案例展示 -->
+<section class="section" id="case">
+    <div class="title">
+        <h2>客户案例</h2>
+        <p>已服务多家企业与创作者</p>
+    </div>
+    <div class="case">
+        <!-- 修改：案例文本包裹span，适配加载图标布局 -->
+        <div class="case-item"><span>AI 游戏 Demo 展示</span></div>
+        <div class="case-item"><span>企业智能客服系统</span></div>
+        <div class="case-item"><span>创作者 AIGC 工具平台</span></div>
+        <div class="case-item"><span>虚拟数字人项目</span></div>
+    </div>
+</section>
+
+<!-- 关于我们 -->
+<section class="section" id="about">
+    <div class="title">
+        <h2>关于我们</h2>
+        <p>专注 AIGC 技术，赋能企业与创作者</p>
+    </div>
+    <div style="max-width:800px;margin:0 auto;color:#aaa;line-height:1.8;text-align:center">
+        <p>诺伊斯网络是一家专注于人工智能生成内容（AIGC）的科技公司，致力于为企业和个人爱好者提供最前沿的 AI 模型、工具和解决方案。我们的团队由资深 AI 研究员、工程师和创意设计师组成，不断探索 AI 与创意的边界，让每个人都能轻松使用 AI 创造价值。</p>
+    </div>
+</section>
+
+<!-- 联系我们 -->
+<section class="section" id="contact">
+    <div class="title">
+        <h2>联系我们</h2>
+        <p>期待与您合作</p>
+    </div>
+    <form class="form">
+        <input type="text" placeholder="您的姓名" required>
+        <input type="email" placeholder="您的邮箱" required>
+        <textarea rows="5" placeholder="留言内容" required></textarea>
+        <button type="submit">提交留言</button>
+    </form>
+</section>
+
+<!-- AI 客服：嵌入（非 iframe），固定在视口右下角 -->
+<div id="noise-ai-root" aria-live="polite">
+  <div id="ai-panel">
+    <div id="ai-panel-header">在线客服 · 小诺</div>
+    <div id="ai-messages"></div>
+    <div id="ai-footer">
+      <textarea id="ai-input" placeholder="请输入..." maxlength="2000"></textarea>
+      <button id="ai-send" type="button">发送</button>
+    </div>
+  </div>
+  <button id="ai-widget-btn" type="button" aria-label="打开或关闭在线客服">
+    <img src="https://ai.imnoise.com/ai-customer-icon.png" alt="" width="58" height="58" decoding="async"
+         onerror="this.style.display='none';this.parentNode.textContent='💬';">
+  </button>
+</div>
+
+<script>
+(function(){
+  var API_BASE = 'https://ai.imnoise.com';
+  var btn = document.getElementById('ai-widget-btn');
+  var panel = document.getElementById('ai-panel');
+  var messages = document.getElementById('ai-messages');
+  var input = document.getElementById('ai-input');
+  var sendBtn = document.getElementById('ai-send');
+  var sessionId = localStorage.getItem('_ai_cs_sid') || '';
+  var userId = 'web_' + Math.random().toString(36).slice(2, 10);
+
+  panel.classList.remove('open');
+
+  function addMsg(role, text){
+    var row = document.createElement('div');
+    row.className = 'ai-msg ' + (role === 'user' ? 'user' : 'bot');
+    var bubble = document.createElement('div');
+    bubble.className = 'ai-bubble';
+    bubble.textContent = text;
+    row.appendChild(bubble);
+    messages.appendChild(row);
+    messages.scrollTop = messages.scrollHeight;
+  }
+
+  async function doSend(){
+    var msg = (input.value || '').trim();
+    if (!msg) return;
+    input.value = '';
+    addMsg('user', msg);
+    sendBtn.disabled = true;
+    sendBtn.textContent = '发送中…';
+    try {
+      var r = await fetch(API_BASE + '/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: msg,
+          session_id: sessionId || undefined,
+          user_id: userId,
+          channel: 'web'
+        })
+      });
+      var d = await r.json();
+      if (!r.ok) {
+        addMsg('bot', '请求失败：' + (d.detail || '未知错误'));
+        return;
+      }
+      sessionId = d.session_id || sessionId;
+      localStorage.setItem('_ai_cs_sid', sessionId);
+      addMsg('bot', d.answer || '暂无回复');
+    } catch (e) {
+      addMsg('bot', '网络异常，请稍后再试');
+    } finally {
+      sendBtn.disabled = false;
+      sendBtn.textContent = '发送';
+    }
+  }
+
+  btn.addEventListener('click', function(){ panel.classList.toggle('open'); });
+  sendBtn.addEventListener('click', doSend);
+  input.addEventListener('keydown', function(e){
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); doSend(); }
+  });
+
+  addMsg('bot', '您好，我是小诺，很高兴为您服务。');
+})();
+</script>
+
+<!-- 页脚 -->
+<footer class="footer">
+    <p>© 2026 诺伊斯网络 NOISE.AI 保留所有权利</p>
+</footer>
+
+<!-- 粒子背景脚本 -->
+<script src="https://cdn.jsdelivr.net/particles.js/2.0.0/particles.min.js"></script>
+<script>
+// 粒子背景初始化
+particlesJS("particles",{
+  particles:{number:{value:80,density:{enable:true,value_area:800}},
+  color:{value:["#ff006e","#845ec2","#00eaff"]},
+  shape:{type:"circle"},
+  opacity:{value:0.5,random:true},
+  size:{value:3,random:true},
+  line_linked:{enable:true,distance:150,color:"#00eaff",opacity:0.2,width:1},
+  move:{enable:true,speed:2,direction:"none",random:true,straight:false,out_mode:"out",bounce:false}},
+  interactivity:{detect_on:"canvas",
+  events:{onhover:{enable:true,mode:"grab"},onclick:{enable:true,mode:"push"},resize:true},
+  modes:{grab:{distance:140,line_linked:{opacity:0.5}},push:{particles_nb:4}}},
+  retina_detect:true});
+
+// 新增：滚动触发元素渐入的JS逻辑
+const sections = document.querySelectorAll('.section');
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      entry.target.classList.add('visible');
+    }
+  });
+}, {threshold: 0.1});
+
+sections.forEach(section => {
+  observer.observe(section);
+});
+
+// 商务合作：点击时自动唤起右下角 AI 客服，并引导询问客户信息
+(function () {
+  var btnCoop = document.getElementById('btn-cooperate');
+  var root = document.getElementById('noise-ai-root');
+  if (!btnCoop || !root) return;
+  var panel = document.getElementById('ai-panel');
+  var input = document.getElementById('ai-input');
+  var sendBtn = document.getElementById('ai-send');
+  var alreadyHooked = false;
+
+  btnCoop.addEventListener('click', function (e) {
+    // 先滚动到联系区域，再打开客服
+    var contact = document.getElementById('contact');
+    if (contact) {
+      e.preventDefault();
+      contact.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    if (panel && !panel.classList.contains('open')) {
+      panel.classList.add('open');
+    }
+    // 首次点击时自动填入引导语，让 AI 询问客户信息
+    if (!alreadyHooked && input) {
+      alreadyHooked = true;
+      input.value = '我们有商务合作需求，请先帮我整理一下客户姓名、公司、联系方式（微信/电话）、预算和具体需求。';
+      // 触发一次发送
+      if (sendBtn) {
+        sendBtn.click();
+      }
+    }
+  });
+})();
+</script>
+</body>
+</html>
+
+

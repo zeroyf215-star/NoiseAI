@@ -1,0 +1,89 @@
+<view class="container community-page">
+  <!-- 搜索栏 -->
+  <view class="search-bar">
+    <input
+      class="noise-input search-input"
+      placeholder="搜索工作流名称或描述…"
+      placeholder-class="noise-input-placeholder"
+      value="{{searchQ}}"
+      bindinput="onSearchInput"
+      bindconfirm="onSearch"
+    />
+    <view class="search-clear" bindtap="clearSearch">清空</view>
+  </view>
+
+  <!-- 分类标签 -->
+  <scroll-view scroll-x class="category-scroll" enhanced show-scrollbar="{{false}}">
+    <view class="category-inner">
+      <view
+        wx:for="{{categories}}"
+        wx:key="key"
+        class="cat-pill {{activeCategory === item.key ? 'active' : ''}}"
+        bindtap="selectCategory"
+        data-key="{{item.key}}"
+      >{{item.label}}</view>
+    </view>
+  </scroll-view>
+
+  <view class="divider"></view>
+
+  <!-- 余额 -->
+  <view class="quota-bar" wx:if="{{quota !== null}}">
+    <text class="text-secondary">当前分贝余额：</text>
+    <text class="text-cyan">{{quota}}</text>
+  </view>
+
+  <!-- 应用列表 -->
+  <view class="app-grid" wx:if="{{apps.length}}">
+    <view
+      class="app-card"
+      wx:for="{{apps}}"
+      wx:key="id"
+      bindtap="openUse"
+      data-app="{{item}}"
+    >
+      <view class="app-visual">
+        <image wx:if="{{item.cover_url}}" class="app-img" src="{{item.cover_url}}" mode="aspectFill" />
+        <view wx:else class="app-placeholder" style="background: {{item.gradient}}"></view>
+        <text wx:if="{{item.is_vip}}" class="badge-vip-mini">VIP</text>
+        <view class="badge-uses-mini">
+          <text>{{item.usage_count || 0}} 次</text>
+        </view>
+      </view>
+      <view class="app-body">
+        <text class="app-title">{{item.title}}</text>
+        <text class="app-meta">@{{item.publisher_name}} · {{item.credits_per_use}} 分贝/次</text>
+      </view>
+    </view>
+  </view>
+  <view class="empty-text" wx:elif="{{!loading}}">暂无应用</view>
+  <view class="loading-wrap" wx:if="{{loading}}">加载中...</view>
+
+  <!-- 使用对话框 -->
+  <view class="use-overlay" wx:if="{{useVisible}}" catchtap="closeUse">
+    <view class="use-dialog glass-card" catchtap="">
+      <view class="use-dialog-head">
+        <text class="use-dialog-title">{{current.title}}</text>
+        <text class="use-dialog-close" bindtap="closeUse">✕</text>
+      </view>
+      <text class="use-hint">将消耗 {{current.credits_per_use}} 分贝</text>
+      <textarea
+        class="noise-input use-textarea"
+        placeholder="输入你的请求内容"
+        placeholder-class="noise-input-placeholder"
+        value="{{useContent}}"
+        bindinput="onUseInput"
+        maxlength="2000"
+        auto-height
+      />
+      <view class="use-error" wx:if="{{useError}}">{{useError}}</view>
+      <view class="use-result glass-card" wx:if="{{useResult}}">
+        <text>{{useResult}}</text>
+      </view>
+      <view class="use-actions">
+        <button class="btn-outline" bindtap="closeUse">关闭</button>
+        <button class="btn-primary" loading="{{useLoading}}" bindtap="submitUse">提交</button>
+      </view>
+    </view>
+  </view>
+</view>

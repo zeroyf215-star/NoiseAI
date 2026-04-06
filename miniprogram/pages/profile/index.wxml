@@ -1,0 +1,111 @@
+<view class="container profile-page">
+  <!-- 未登录 -->
+  <view class="glass-card login-prompt" wx:if="{{!loggedIn}}">
+    <text class="prompt-title">欢迎来到 Noise AI</text>
+    <text class="prompt-sub text-secondary">登录后查看个人信息、余额和创作记录</text>
+    <button class="btn-primary" style="margin-top: 32rpx" bindtap="goLogin">立即登录</button>
+  </view>
+
+  <!-- 已登录 -->
+  <block wx:if="{{loggedIn && user}}">
+    <!-- 用户卡片 -->
+    <view class="glass-card user-card">
+      <view class="user-top">
+        <image class="avatar" src="{{user.avatar_url ? avatarUrl(user.avatar_url) : defaultAvatar}}" mode="aspectFill" />
+        <view class="user-info">
+          <text class="user-name">{{user.username}}</text>
+          <text class="tag-vip" style="margin-top: 8rpx">VIP{{vipLevel}}</text>
+          <text class="user-code text-muted">ID: {{user.user_code || '-'}}</text>
+        </view>
+      </view>
+      <view class="divider"></view>
+      <view class="balance-row">
+        <view class="balance-item">
+          <text class="balance-label">账户余额</text>
+          <text class="balance-val text-cyan">{{formatDecibel(quota)}} <text class="balance-unit">分贝</text></text>
+        </view>
+        <view class="balance-item">
+          <text class="balance-label">免费分贝</text>
+          <text class="balance-val text-blue">{{formatDecibel(freeBalance)}}</text>
+        </view>
+        <view class="balance-item">
+          <text class="balance-label">创作收益</text>
+          <text class="balance-val text-gold">{{user.creator_wallet || 0}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 个人信息 -->
+    <view class="glass-card">
+      <view class="info-head">
+        <text class="section-title" style="margin-bottom:0">个人信息</text>
+        <text wx:if="{{!editing}}" class="edit-btn text-cyan" bindtap="startEdit">编辑</text>
+        <view wx:else class="edit-actions">
+          <text class="edit-btn text-muted" bindtap="cancelEdit">取消</text>
+          <text class="edit-btn text-cyan" bindtap="saveProfile">{{saving ? '保存中...' : '保存'}}</text>
+        </view>
+      </view>
+      <view class="divider"></view>
+
+      <!-- 查看模式 -->
+      <view class="info-list" wx:if="{{!editing}}">
+        <view class="info-row">
+          <text class="info-label">昵称</text>
+          <text class="info-value">{{user.username}}</text>
+        </view>
+        <view class="info-row">
+          <text class="info-label">手机号</text>
+          <text class="info-value">{{maskedPhone(user.phone)}}</text>
+        </view>
+        <view class="info-row">
+          <text class="info-label">邮箱</text>
+          <text class="info-value">{{user.email || '未设置'}}</text>
+        </view>
+        <view class="info-row">
+          <text class="info-label">注册时间</text>
+          <text class="info-value">{{user.created_at}}</text>
+        </view>
+        <view class="info-row">
+          <text class="info-label">会员等级</text>
+          <text class="info-value text-gold">VIP{{vipLevel}}</text>
+        </view>
+        <view class="info-row">
+          <text class="info-label">累计消费</text>
+          <text class="info-value">{{lifetimeSpent}} 分贝</text>
+        </view>
+        <view class="info-row" wx:if="{{nextVipAt !== null}}">
+          <text class="info-label">下一级VIP需</text>
+          <text class="info-value text-purple">{{nextVipAt}} 分贝</text>
+        </view>
+        <view class="info-row">
+          <text class="info-label">本月免费分贝</text>
+          <text class="info-value text-cyan">{{formatDecibel(freeBalance)}} / {{formatDecibel(monthlyFreeCap)}}</text>
+        </view>
+      </view>
+
+      <!-- 编辑模式 -->
+      <view class="info-list" wx:if="{{editing}}">
+        <view class="info-row edit-row">
+          <text class="info-label">昵称</text>
+          <input class="noise-input edit-input" value="{{form.username}}" bindinput="onFormInput" data-field="username" />
+        </view>
+        <view class="info-row edit-row">
+          <text class="info-label">手机号</text>
+          <input class="noise-input edit-input" value="{{form.phone}}" bindinput="onFormInput" data-field="phone" />
+        </view>
+        <view class="info-row edit-row">
+          <text class="info-label">邮箱</text>
+          <input class="noise-input edit-input" value="{{form.email}}" bindinput="onFormInput" data-field="email" placeholder="选填" />
+        </view>
+      </view>
+    </view>
+
+    <!-- 操作列表 -->
+    <view class="glass-card menu-card">
+      <view class="menu-item" bindtap="logout">
+        <text class="menu-text" style="color: #f87171">退出登录</text>
+        <text class="menu-arrow">›</text>
+      </view>
+    </view>
+  </block>
+</view>
